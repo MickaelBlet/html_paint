@@ -1,2 +1,79 @@
 # html_paint
-Local web page for create/edit your images
+
+A layered image editor that runs in your browser as a local web page, with the tools and shortcuts of [Paint.NET](https://www.getpaint.net/) as its model.
+
+No installation, no build, no dependency, no network access: your images never leave your computer.
+
+## Getting started
+
+Download or clone this repository and open `index.html` in a recent browser.
+
+Keep the `css` and `js` folders next to `index.html`.
+
+## Features
+
+- **Layers**: add, delete, duplicate, reorder by drag and drop, merge, flatten, opacity, visibility and 21 blend modes.
+- **Import**: open images in tabs, or add them as layers from the menu, by drag and drop or by pasting. An imported image can be moved, resized and rotated before you apply it.
+- **Clipboard**: cut, copy, copy merged, paste, paste into a new layer or a new image. Works with other applications too.
+- **Selections**: rectangle, ellipse, lasso and magic wand, with add, subtract, intersect and invert modes. Every tool and effect respects the selection.
+- **Drawing**: paintbrush (size, hardness, patterns), eraser, pencil, paint bucket, gradients, clone stamp, recolor, color picker.
+- **Objects**: text, lines and curves with arrows and dashes, 22 shapes. They stay editable until you apply them.
+- **Image**: crop, resize, canvas size, flip, rotate.
+- **Adjustments**: 14, including curves, levels, hue / saturation and exposure.
+- **Effects**: 38 artistic, blur, distortion, noise, photo, render and stylize effects, with a live preview.
+- **History**: undo, redo, or jump to any step.
+- **View**: zoom from 1% to 6400%, rulers, pixel grid, dark and light themes.
+
+## File formats
+
+| Format | Open | Save | Notes |
+| --- | --- | --- | --- |
+| OpenRaster (`.ora`) | yes | yes | Keeps layers. Also supported by GIMP and Krita. |
+| PNG, WebP | yes | yes | Layers are flattened. |
+| JPEG, BMP | yes | yes | Layers are flattened, transparency becomes white. |
+| GIF, SVG, AVIF, ICO | yes | no | Whatever your browser can display. GIF: first frame only. |
+
+Paint.NET `.pdn` files are not supported. The Reflect, Glow, Negation, Xor and Exclusion blend modes are not part of OpenRaster: other applications show those layers as Normal.
+
+## Main shortcuts
+
+Press `F1` in the application for the full list. On macOS, use `Cmd` instead of `Ctrl`.
+
+| Action | Keys |
+| --- | --- |
+| Selection tools (press again for the next one) | `S` |
+| Move pixels / move selection | `M` |
+| Brush, eraser, pencil, bucket, gradient | `B` `E` `P` `F` `G` |
+| Picker, clone, recolor, text, line / shape | `K` `L` `R` `T` `O` |
+| Swap colors / black and white | `X` / `D` |
+| Brush size | `[` `]` |
+| Apply / cancel the current object | `Enter` / `Esc` |
+| Paste / into new layer / into new image | `Ctrl+V` / `Ctrl+Shift+V` / `Ctrl+Alt+V` |
+| Zoom / pan | `Ctrl+Wheel` / `Space+Drag` |
+
+The left mouse button paints with the primary color, the right button with the secondary color.
+
+## Good to know
+
+- Browsers reserve `Ctrl+N` and `Ctrl+W`: use `Alt+N` and `Alt+W`.
+- In Chrome and Edge, **Save** can write back to the opened file. Other browsers download a new file.
+- There is no automatic backup. The page warns you before closing with unsaved changes.
+- Images are limited to 16384 px per side and 120 megapixels.
+
+## Code layout
+
+| File | Role |
+| --- | --- |
+| `js/core.js` | Documents, layers, history, selections, blending |
+| `js/effects.js` | Adjustments and effects, run in a Web Worker |
+| `js/view.js` | Rendering, zoom, rulers, pointer input |
+| `js/tools.js` | Tools |
+| `js/io.js` | Files, OpenRaster, clipboard, drag and drop |
+| `js/ui.js` | Controls, dialogs, panels |
+| `js/main.js` | Commands, menus, shortcuts, startup |
+
+The scripts are plain (not ES modules) because browsers refuse to load modules from `file://`.
+
+## License
+
+[MIT](LICENSE)
