@@ -2,13 +2,13 @@
 
 A layered image editor that runs in your browser as a local web page, with the tools and shortcuts of [Paint.NET](https://www.getpaint.net/) as its model.
 
-No installation, no build, no dependency, no network access: your images never leave your computer.
+No installation, no dependency, no network access: your images never leave your computer.
 
 ## Getting started
 
-Download or clone this repository and open `index.html` in a recent browser.
+Download [`dist/html_paint.html`](dist/html_paint.html) (on GitHub, use the **Download raw file** button) and open it in a recent browser. This single file contains the whole application: you can move it, rename it or share it.
 
-Keep the `css` and `js` folders next to `index.html`.
+You can also clone this repository and open `index.html`, which needs the `css` and `js` folders next to it.
 
 ## Features
 
@@ -73,6 +73,8 @@ The left mouse button paints with the primary color, the right button with the s
 | `js/main.js` | Commands, menus, shortcuts, startup |
 
 The scripts are plain (not ES modules) because browsers refuse to load modules from `file://`.
+
+`index.html` works directly while developing. After a change, run `python3 build.py` (Python 3, no package needed) to update the single-file version in `dist`.
 
 ## License
 
