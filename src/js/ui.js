@@ -29,6 +29,7 @@ const ICONS = {
   add: 'M12 5v14M5 12h14', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', up: 'M12 20V5M6 11l6-6 6 6', down: 'M12 4v15M6 13l6 6 6-6',
   merge: 'M4 4h16v5H4zM12 10v6M9 13.5l3 3 3-3M4 20h16', props: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', import: 'M4 14v6h16v-6M12 3v12M8 11l4 4 4-4',
   eye: '<path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/>', eyeOff: 'M3 12c5 6 13 6 18 0M6 15l-2 3M12 17v3M18 15l2 3',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   close: 'M6 6l12 12M18 6 6 18', swap: 'M7 4 3 8l4 4M3 8h14v4M17 20l4-4-4-4M21 16H7v-4', reset: 'M4 4h10v10H4zM17 10h3v10H10v-3',
   first: 'M12 19V8M7 13l5-5 5 5M5 4h14', last: 'M12 5v11M7 11l5 5 5-5M5 20h14',
 };
@@ -97,7 +98,7 @@ function dialog(title, body, buttons, { side = false } = {}) {
     document.body.append(d);
     d.showModal();
     const first = $('.body input:not([type=range]):not([type=checkbox])', d);
-    if (first) { first.focus(); first.select(); } else $('.primary', d)?.focus();
+    if (first && !phone.matches) { first.focus(); first.select(); } else $('.primary', d)?.focus();
   });
 }
 function makeDraggable(d, head) {
@@ -319,18 +320,23 @@ const SELSH = sel('selShape', 'Constraint', { normal: 'None', ratio: 'Fixed rati
 const RESAMPLE = sel('resample', 'Resampling', { smooth: 'Smooth', nearest: 'Nearest neighbor' });
 const CAPS = { none: 'Flat', arrow: 'Arrow', round: 'Round' };
 
+/* Touch replacements for modifier keys, hidden when there is no touch screen. */
+const touchLock = label => Object.assign(() => { const c = checkBox(label, app.opts.constrain, v => setOpt('constrain', v)).node; c.classList.add('touchOnly'); return c; }, { constrain: true });
+const PROPORTIONS = touchLock('Keep proportions'), STEPS = touchLock('15° steps');
+const CLONE_SOURCE = () => el('button', { type: 'button', className: 'touchOnly', onclick: () => { TOOLS.clone.arm = true; toast('Tap the place to clone from.'); } }, 'Set source');
+
 const TOOL_OPTIONS = {
   rect: [SELMODE, SELSHAPE], ellipse: [SELMODE, SELSHAPE, AA], lasso: [SELMODE, AA], wand: [SELMODE, FLOOD, TOL, SAMPLE],
-  move: [RESAMPLE], moveSel: [], zoom: [], pan: [], bucket: [FILL, FLOOD, TOL, SAMPLE],
-  gradient: [sel('gradient', 'Type', { linear: 'Linear', reflected: 'Linear (reflected)', diamond: 'Diamond', radial: 'Radial', conical: 'Conical' }), sel('gradMode', 'Mode', { color: 'Color', alpha: 'Transparency' })],
+  move: [PROPORTIONS, RESAMPLE], moveSel: [PROPORTIONS], zoom: [], pan: [], bucket: [FILL, FLOOD, TOL, SAMPLE],
+  gradient: [sel('gradient', 'Type', { linear: 'Linear', reflected: 'Linear (reflected)', diamond: 'Diamond', radial: 'Radial', conical: 'Conical' }), sel('gradMode', 'Mode', { color: 'Color', alpha: 'Transparency' }), STEPS],
   brush: [SIZE, HARD, FILL, AA], eraser: [SIZE, HARD, AA], pencil: [],
   picker: [SAMPLE, sel('pickSize', 'Area', { 1: 'Single pixel', 3: '3 × 3', 5: '5 × 5', 11: '11 × 11', 31: '31 × 31' }), sel('pickThen', 'After click', { stay: 'Stay on this tool', return: 'Return to previous tool' })],
-  clone: [SIZE, HARD, AA], recolor: [SIZE, HARD, TOL, sel('recolorFrom', 'Replace', { click: 'Color under first click', other: 'Other active color' }), AA],
+  clone: [CLONE_SOURCE, SIZE, HARD, AA], recolor: [SIZE, HARD, TOL, sel('recolorFrom', 'Replace', { click: 'Color under first click', other: 'Other active color' }), AA],
   text: [() => field('Font', el('input', { type: 'text', value: app.opts.font, 'list': 'fontList', onchange: e => setOpt('font', e.target.value.trim() || 'Arial') })),
     num('fontSize', 'Size', 1, 2000), chk('bold', 'Bold'), chk('italic', 'Italic'), chk('underline', 'Underline'), chk('strike', 'Strikeout'), sel('align', 'Align', { left: 'Left', center: 'Center', right: 'Right' }), FILL],
-  line: [SIZE, DASH, sel('curve', 'Curve', { spline: 'Spline', bezier: 'Bézier' }), sel('capStart', 'Start', CAPS), sel('capEnd', 'End', CAPS)],
+  line: [SIZE, DASH, sel('curve', 'Curve', { spline: 'Spline', bezier: 'Bézier' }), sel('capStart', 'Start', CAPS), sel('capEnd', 'End', CAPS), STEPS],
   shape: [() => field('Shape', selectBox(Object.fromEntries(Object.entries(SHAPES).map(([k, v]) => [k, v[0]])), app.opts.shape, v => setOpt('shape', v))),
-    sel('shapeDraw', 'Draw', { outline: 'Outline', fill: 'Filled', both: 'Filled with outline' }), SIZE, DASH, FILL],
+    sel('shapeDraw', 'Draw', { outline: 'Outline', fill: 'Filled', both: 'Filled with outline' }), PROPORTIONS, SIZE, DASH, FILL],
 };
 
 function setOpt(key, v) {
@@ -349,6 +355,7 @@ function toolChanged() {
   const id = toolId();
   for (const b of $('#tools').children) b.setAttribute('aria-pressed', b.dataset.tool === id);
   $('#overlay').style.cursor = app.tool.cursor || 'crosshair';
+  $(`#tools [data-tool=${id}]`).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('#hint').textContent = HINTS[id];
   renderOptions();
 }
@@ -400,7 +407,7 @@ function buildColors() {
 function buildPalette() {
   $('#palette').replaceChildren(...[...PALETTE, ...userColors].map(h => {
     const c = fromHex(h), use = k => setColor(k, c);
-    return el('button', { type: 'button', title: `#${h} (right-click: secondary color)`, 'aria-label': '#' + h, style: `--c:${css(c)}`, onclick: () => use('primary'), oncontextmenu: e => { e.preventDefault(); use('secondary'); } });
+    return el('button', { type: 'button', title: `#${h} (right-click: other color)`, 'aria-label': '#' + h, style: `--c:${css(c)}`, onclick: () => use(activeColor), oncontextmenu: e => { e.preventDefault(); use(activeColor === 'primary' ? 'secondary' : 'primary'); } });
   }));
 }
 const syncHsv = () => { const n = rgb2hsv(app[activeColor]); if (n.v) { if (n.s) hsv.h = n.h; hsv.s = n.s; } hsv.v = n.v; };
@@ -425,12 +432,38 @@ function resetColors() {
 function refreshColors() {
   const c = app[activeColor], { g, img, R } = colorUi.wheel;
   for (const k of ['primary', 'secondary']) { const b = $('#' + k); b.style.setProperty('--c', css(app[k])); b.setAttribute('aria-pressed', k === activeColor); }
+  $('#sheets i').style.setProperty('--c', css(app.primary));
   for (const k in colorUi.sliders) colorUi.sliders[k].value = Math.round(k in c ? c[k] : hsv[k]);
   if (document.activeElement !== colorUi.hex) colorUi.hex.value = toHex(c); else setTimeout(() => { colorUi.hex.value = toHex(app[activeColor]); });
   g.putImageData(img, 0, 0);
   const a = hsv.h * Math.PI / 180, r = hsv.s / 100 * (R - 2);
   g.beginPath(); g.arc(R + Math.cos(a) * r, R - Math.sin(a) * r, 5, 0, 7);
   g.lineWidth = 3; g.strokeStyle = '#000'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+}
+
+/* ---------- phone layout: panels open one at a time over the canvas ---------- */
+
+function setSheet(name) {
+  const side = $('#side');
+  name ? side.dataset.sheet = name : delete side.dataset.sheet;
+  for (const b of $('#sheets').children) b.setAttribute('aria-pressed', b.dataset.sheet === name);
+}
+/** Returns true when a sheet was open. */
+function closeSheet() {
+  if (!phone.matches || !$('#side').dataset.sheet) return false;
+  setSheet(null);
+  return true;
+}
+function initPhone() {
+  for (const b of $('#sheets').children) b.onclick = () => setSheet($('#side').dataset.sheet === b.dataset.sheet ? null : b.dataset.sheet);
+  const text = $('#textInput'), vv = window.visualViewport;
+  // leave room for the drawing while the on-screen keyboard is up
+  text.addEventListener('focus', () => document.body.classList.add('typing'));
+  text.addEventListener('blur', () => { document.body.classList.remove('typing'); if (phone.matches) view.win = null; });
+  // iOS overlays the keyboard instead of resizing the page
+  const fit = () => { document.body.style.height = phone.matches && vv.height < innerHeight - 1 && vv.scale < 1.01 ? vv.height + 'px' : ''; if (phone.matches) scrollTo(0, 0); };
+  vv?.addEventListener('resize', fit);
+  phone.addEventListener('change', () => { setSheet(null); applyView(); });
 }
 
 /* ---------- documents, history and layers panels ---------- */

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>html_paint</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='9' width='17' height='17' rx='2' fill='%23e8554d'/%3E%3Ccircle cx='20' cy='13' r='9' fill='%232f86e0' fill-opacity='.85'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button type="button" id="menuToggle" aria-label="Menu" aria-expanded="false" aria-controls="menubar"></button>
+  <nav id="menubar" role="menubar" aria-label="Main menu"></nav>
+  <div id="tabs" aria-label="Open images"></div>
+</header>
+<div id="toolbar">
+  <div id="quick"></div>
+  <div id="options"></div>
+  <div id="pending" hidden><button type="button" id="finish" class="primary">Apply</button><button type="button" id="cancel">Cancel</button></div>
+</div>
+<div id="tools" role="toolbar" aria-label="Tools"></div>
+<main id="stage">
+  <canvas id="view"></canvas>
+  <canvas id="overlay" aria-label="Drawing area"></canvas>
+  <textarea id="textInput" aria-label="Text to draw" spellcheck="false" autocomplete="off"></textarea>
+</main>
+<aside id="side">
+  <section data-name="colors" aria-label="Colors">
+    <h2>Colors</h2>
+    <div class="colorTop">
+      <canvas id="wheel" aria-label="Hue and saturation wheel"></canvas>
+      <div>
+        <div class="swatches"><button type="button" id="primary" title="Primary color (left button)" aria-label="Primary color"></button><button type="button" id="secondary" title="Secondary color (right button)" aria-label="Secondary color"></button></div>
+        <div id="colorActions"></div>
+      </div>
+    </div>
+    <div id="palette"></div>
+    <details><summary>Sliders</summary><div id="colorSliders"></div></details>
+  </section>
+  <section class="grow1" data-name="history" aria-label="History">
+    <h2>History <span id="historyButtons"></span></h2>
+    <ol id="history"></ol>
+  </section>
+  <section class="grow2" data-name="layers" aria-label="Layers">
+    <h2>Layers</h2>
+    <ol id="layers"></ol>
+    <div id="layerControls"></div>
+    <div id="layerButtons"></div>
+  </section>
+</aside>
+<footer>
+  <span id="sheets"><button type="button" data-sheet="colors" aria-pressed="false"><i></i>Colors</button><button type="button" data-sheet="layers" aria-pressed="false">Layers</button><button type="button" data-sheet="history" aria-pressed="false">History</button></span>
+  <span id="hint"></span>
+  <span id="stSel"></span><span id="stSize"></span><span id="stPos"></span>
+  <span class="zoom"><button type="button" id="zoomFit" title="Zoom to window (Ctrl+B)">Fit</button><button type="button" id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button><input type="range" id="zoomRange" min="-6.64" max="6" step="any" aria-label="Zoom"><button type="button" id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="zoomValue" title="Actual size (Ctrl+0)">100%</button></span>
+</footer>
+<div id="dropHint" hidden>Drop images to open them or add them as layers</div>
+<div id="busy" hidden>Working…</div>
+<div id="toast" role="status"></div>
+<img id="printImage" alt="">
+<datalist id="fontList"></datalist>
+<noscript>html_paint needs JavaScript.</noscript>
+<script src="js/core.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/view.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/io.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -6,9 +6,7 @@ No installation, no dependency, no network access: your images never leave your 
 
 ## Getting started
 
-Download [`dist/html_paint.html`](dist/html_paint.html) (on GitHub, use the **Download raw file** button) and open it in a recent browser. This single file contains the whole application: you can move it, rename it or share it.
-
-You can also clone this repository and open `index.html`, which needs the `css` and `js` folders next to it.
+Download [`index.html`](index.html) (on GitHub, use the **Download raw file** button) and open it in a recent browser. This single file contains the whole application (styles and scripts), so there is nothing to install and it works offline: you can move it, rename it or share it.
 
 ## Features
 
@@ -22,6 +20,7 @@ You can also clone this repository and open `index.html`, which needs the `css` 
 - **Adjustments**: 14, including curves, levels, hue / saturation and exposure.
 - **Effects**: 38 artistic, blur, distortion, noise, photo, render and stylize effects, with a live preview.
 - **History**: undo, redo, or jump to any step.
+- **Phones and tablets**: dedicated layout, two-finger zoom and pan, large handles, sharing.
 - **View**: zoom from 1% to 6400%, rulers, pixel grid, dark and light themes.
 
 ## File formats
@@ -53,28 +52,46 @@ Press `F1` in the application for the full list. On macOS, use `Cmd` instead of 
 
 The left mouse button paints with the primary color, the right button with the secondary color.
 
+## On a phone
+
+- Draw with one finger, zoom and scroll with two.
+- The ☰ button opens the menus. **Colors**, **Layers** and **History** open above the canvas; tap the image to close them.
+- Swipe the tool and option bars sideways to see everything. Options replace the keys: selection mode, **Keep proportions**, **15° steps**, and **Set source** for the clone stamp.
+- To paint with the other color, swap the colors in the **Colors** panel.
+- **File > Share** sends the image to another application, when the browser allows it.
+- Some phones, iPhones in particular, only preview local HTML files without running them. In that case, put `index.html` on a web server such as GitHub Pages and open its address.
+
 ## Good to know
 
 - Browsers reserve `Ctrl+N` and `Ctrl+W`: use `Alt+N` and `Alt+W`.
 - In Chrome and Edge, **Save** can write back to the opened file. Other browsers download a new file.
 - There is no automatic backup. The page warns you before closing with unsaved changes.
-- Images are limited to 16384 px per side and 120 megapixels.
+- Images are limited to 16384 px per side and 120 megapixels (16 megapixels on iPhone and iPad). Larger images are reduced when opened.
 
-## Code layout
+## Development
+
+The sources are in `src/`. `index.html` at the root is generated, so do not edit it directly. After a change, rebuild it (Python 3, no dependencies):
+
+```sh
+python3 build.py
+```
+
+`src/index.html` also works directly while developing.
 
 | File | Role |
 | --- | --- |
-| `js/core.js` | Documents, layers, history, selections, blending |
-| `js/effects.js` | Adjustments and effects, run in a Web Worker |
-| `js/view.js` | Rendering, zoom, rulers, pointer input |
-| `js/tools.js` | Tools |
-| `js/io.js` | Files, OpenRaster, clipboard, drag and drop |
-| `js/ui.js` | Controls, dialogs, panels |
-| `js/main.js` | Commands, menus, shortcuts, startup |
+| `src/index.html` | Page structure |
+| `src/style.css` | Styles, including the phone layout |
+| `src/js/core.js` | Documents, layers, history, selections, blending |
+| `src/js/effects.js` | Adjustments and effects, run in a Web Worker |
+| `src/js/view.js` | Rendering, zoom, rulers, pointer input |
+| `src/js/tools.js` | Tools |
+| `src/js/io.js` | Files, OpenRaster, clipboard, drag and drop |
+| `src/js/ui.js` | Controls, dialogs, panels |
+| `src/js/main.js` | Commands, menus, shortcuts, startup |
+| `build.py` | Inlines everything into `index.html` |
 
 The scripts are plain (not ES modules) because browsers refuse to load modules from `file://`.
-
-`index.html` works directly while developing. After a change, run `python3 build.py` (Python 3, no package needed) to update the single-file version in `dist`.
 
 ## License
 

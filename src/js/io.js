@@ -13,8 +13,12 @@ async function decodeImage(blob) {
     img.src = url;
     try { await img.decode(); } catch { URL.revokeObjectURL(url); throw new Error('This is not an image your browser can read.'); }
   }
-  const w = img.width || 512, h = img.height || 512;
-  if (!validSize(w, h)) throw new Error(`The image is too large (${w} × ${h}).`);
+  let w = img.width || 512, h = img.height || 512;
+  if (!validSize(w, h)) {
+    const k = Math.min(MAX_DIM / w, MAX_DIM / h, Math.sqrt(MAX_AREA / w / h)), was = `${w} × ${h}`;
+    w = Math.max(1, Math.floor(w * k)); h = Math.max(1, Math.floor(h * k));
+    toast(`The image was reduced from ${was} to ${w} × ${h}, the largest size this browser can edit.`);
+  }
   const c = drawnCanvas(w, h, g => g.drawImage(img, 0, 0, w, h));
   img.close?.();
   if (url) URL.revokeObjectURL(url);
@@ -191,6 +195,14 @@ async function saveAs() {
     markSaved(d, entry);
   } catch (e) { toast(`Could not save: ${e.message}`); }
 }
+
+/** Hand the flattened image to the system share sheet (Photos, messages...). */
+async function shareImage() {
+  const file = new File([await encodeDoc(app.doc, 'png')], `${app.doc.name}.png`, { type: 'image/png' });
+  try { await navigator.share({ files: [file] }); }
+  catch (e) { if (e.name !== 'AbortError') toast(`Could not share: ${e.message}`); }
+}
+const canShare = () => !!navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] });
 
 function printImage() {
   finishTool();

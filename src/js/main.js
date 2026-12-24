@@ -180,7 +180,7 @@ function toggleView(k) {
   applyView();
 }
 function applyView() {
-  $('#side').hidden = !app.view.panels;
+  $('#side').hidden = !app.view.panels && !phone.matches;
   resizeView(true);
 }
 function setTheme(t) {
@@ -204,6 +204,7 @@ const COMMANDS = {
   open: { label: 'Open…', key: 'Ctrl+O', icon: 'open', run: openDialogFiles },
   save: { label: 'Save', key: 'Ctrl+S', icon: 'save', run: save },
   saveAs: { label: 'Save As…', key: 'Ctrl+Shift+S', run: saveAs },
+  share: { label: 'Share…', show: canShare, run: shareImage },
   print: { label: 'Print…', key: 'Ctrl+P', run: printImage },
   close: { label: 'Close', key: 'Alt+W', run: () => closeDoc(app.doc) },
 
@@ -229,7 +230,7 @@ const COMMANDS = {
   zoom100: { label: 'Actual Size', key: 'Ctrl+0', raw: true, run: () => { setZoom(1); centerView(); requestRender(); } },
   grid: { label: 'Pixel Grid', raw: true, check: () => app.view.grid, run: () => toggleView('grid') },
   rulers: { label: 'Rulers', raw: true, check: () => app.view.rulers, run: () => toggleView('rulers') },
-  panels: { label: 'Panels', key: 'F8', raw: true, check: () => app.view.panels, run: () => toggleView('panels') },
+  panels: { label: 'Panels', key: 'F8', raw: true, on: () => !phone.matches, check: () => app.view.panels, run: () => toggleView('panels') },
   theme: { label: 'Dark Theme', raw: true, check: () => document.documentElement.dataset.theme === 'dark', run: () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark') },
 
   crop: { label: 'Crop to Selection', key: 'Ctrl+Shift+X', icon: 'crop', on: hasSel, run: cropToSelection },
@@ -265,7 +266,7 @@ for (const [id, def] of Object.entries(EFFECT_BY_ID)) COMMANDS['fx.' + id] = { l
 
 const fxMenu = cat => Object.keys(EFFECTS[cat]).map(id => 'fx.' + id);
 const MENUS = {
-  File: ['new', 'open', 'importLayers', '-', 'save', 'saveAs', '-', 'print', '-', 'close'],
+  File: ['new', 'open', 'importLayers', '-', 'save', 'saveAs', 'share', '-', 'print', '-', 'close'],
   Edit: ['undo', 'redo', '-', 'cut', 'copy', 'copyMerged', 'paste', 'pasteLayer', 'pasteImage', '-', 'erase', 'fill', 'fill2', '-', 'invertSel', 'selectAll', 'deselect'],
   View: ['zoomIn', 'zoomOut', 'zoomFit', 'zoomSel', 'zoom100', '-', 'grid', 'rulers', 'panels', 'theme'],
   Image: ['crop', 'resize', 'canvasSize', '-', 'flipH', 'flipV', '-', 'rotCW', 'rotCCW', 'rot180', '-', 'flatten'],
@@ -287,12 +288,16 @@ async function runCmd(id) {
 
 function buildMenus() {
   const bar = $('#menubar');
+  const toggle = $('#menuToggle');
   let open = null;
+  const drawer = on => { bar.classList.toggle('open', on); toggle.setAttribute('aria-expanded', on); };
+  toggle.innerHTML = icon(ICONS.menu);
+  toggle.onclick = () => { show(null); setSheet(null); drawer(!bar.classList.contains('open')); };
   const item = id => {
     if (id === '-') return el('hr');
-    if (Array.isArray(id)) return el('div', { className: 'sub', role: 'none' }, el('button', { type: 'button', role: 'menuitem', 'aria-haspopup': 'true' }, el('span', {}, id[0]), el('kbd', {}, '▸')), el('div', { className: 'menu', role: 'menu' }, id[1].map(item)));
+    if (Array.isArray(id)) return el('div', { className: 'sub', role: 'none' }, el('button', { type: 'button', role: 'menuitem', 'aria-haspopup': 'true', onclick: e => e.currentTarget.parentElement.classList.toggle('open') }, el('span', {}, id[0]), el('kbd', {}, '▸')), el('div', { className: 'menu', role: 'menu' }, id[1].map(item)));
     const c = COMMANDS[id];
-    return el('button', { type: 'button', role: c.check ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': c.check && String(c.check()), disabled: !!c.on && !c.on(), onclick: () => { show(null); runCmd(id); } },
+    return el('button', { type: 'button', role: c.check ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': c.check && String(c.check()), disabled: !!c.on && !c.on(), onclick: () => { show(null); drawer(false); runCmd(id); } },
       el('span', {}, c.label), c.key ? el('kbd', {}, c.key.split('|')[0]) : null);
   };
   const show = (b, focus) => {
@@ -300,14 +305,14 @@ function buildMenus() {
     open = b;
     if (!b) return;
     b.setAttribute('aria-expanded', 'true');
-    b.nextElementSibling.replaceChildren(...MENUS[b.textContent].map(item));
+    b.nextElementSibling.replaceChildren(...MENUS[b.textContent].filter(id => COMMANDS[id]?.show?.() ?? true).map(item));
     if (focus) $('button:not(:disabled)', b.nextElementSibling)?.focus();
   };
   for (const name of Object.keys(MENUS)) {
-    const b = el('button', { type: 'button', role: 'menuitem', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => show(open === b ? null : b), onpointerenter: () => open && open !== b && show(b) }, name);
+    const b = el('button', { type: 'button', role: 'menuitem', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => show(open === b ? null : b), onpointerenter: e => e.pointerType === 'mouse' && !phone.matches && open && open !== b && show(b) }, name);
     bar.append(el('div', { className: 'top', role: 'none' }, b, el('div', { className: 'menu', role: 'menu' })));
   }
-  addEventListener('pointerdown', e => { if (open && !bar.contains(e.target)) show(null); }, true);
+  addEventListener('pointerdown', e => { if (!bar.contains(e.target) && !toggle.contains(e.target)) { if (open) show(null); drawer(false); } }, true);
   bar.addEventListener('keydown', e => {
     if (!open && e.key !== 'ArrowDown') return;
     const tops = [...bar.querySelectorAll('.top > button')], top = open || e.target, move = d => show(tops[(tops.indexOf(top) + d + tops.length) % tops.length], true);
@@ -316,7 +321,7 @@ function buildMenus() {
       ArrowDown: () => open ? list[(i + 1) % list.length]?.focus() : show(e.target, true), ArrowUp: () => list[(i - 1 + list.length) % list.length]?.focus(),
       ArrowRight: () => sub.className === 'sub' ? $('.menu button', sub).focus() : move(1),
       ArrowLeft: () => menu.parentElement.className === 'sub' ? menu.previousElementSibling.focus() : move(-1),
-      Escape: () => { show(null); top.focus(); },
+      Escape: () => { show(null); drawer(false); top.focus(); },
     }[e.key];
     if (act) { e.preventDefault(); act(); }
     e.stopPropagation();
@@ -329,6 +334,8 @@ function buildToolbar() {
     const c = COMMANDS[id];
     return iconButton(c.icon, `${c.label.replace('…', '')} (${c.key.split('|')[0]})`, () => runCmd(id));
   }));
+  // keep the text focused: closing the on-screen keyboard would move the buttons mid-tap
+  $('#pending').onmousedown = e => e.preventDefault();
   $('#finish').onclick = () => { finishTool(); };
   $('#cancel').onclick = () => { cancelTool(); };
   $('#zoomOut').onclick = () => stepZoom(-1);
@@ -397,6 +404,7 @@ function onKey(e) {
 
 function start() {
   Object.assign(app.opts, store.get('opts', {}));
+  if (phone.matches) app.view.rulers = false;
   Object.assign(app.view, store.get('view', {}));
   [app.primary, app.secondary] = store.get('colors', [app.primary, app.secondary]);
   setTheme(store.get('theme', matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
@@ -409,12 +417,13 @@ function start() {
   buildToolbox();
   buildColors();
   buildLayerPanel();
+  initPhone();
   applyView();
   blankDoc(800, 600, '#fff').pristine = true;
   toolChanged();
 
   const text = $('#textInput');
-  text.addEventListener('input', () => TOOLS.text.refresh());
+  text.addEventListener('input', () => { TOOLS.text.refresh(); if (TOOLS.text.pending) TOOLS.text.reveal(); });
   document.addEventListener('selectionchange', () => { if (document.activeElement === text) drawOverlay(); });
   text.addEventListener('selectionchange', drawOverlay);
   addEventListener('keydown', onKey);

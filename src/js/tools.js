@@ -32,6 +32,9 @@ function canPaint() {
   return false;
 }
 
+/** The "keep proportions / 15 degree steps" option stands in for Shift on touch screens. */
+const constrained = () => app.opts.constrain && TOOL_OPTIONS[toolId()].some(o => o.constrain) && (phone.matches || view.touch);
+
 const colorFor = right => right ? app.secondary : app.primary;
 const otherColor = right => right ? app.primary : app.secondary;
 
@@ -159,6 +162,7 @@ function strokeTool(name, label, options, extra = {}) {
     },
     move(e) { this.stroke?.to(e.x, e.y, e.pressure); },
     up() { if (this.stroke) { this.stroke.flush(); this.stroke = null; app.doc.commit(name); } },
+    abort() { if (this.stroke) { this.stroke = null; app.doc.revert(); } },
     overlay(g, px) {
       const h = view.hover;
       if (!h) return;
@@ -197,8 +201,8 @@ TOOLS.clone = strokeTool('Clone Stamp', 'Clone Stamp', () => {
   src: null, off: null,
   before(e) {
     const d = app.doc;
-    if (e.ctrl) { this.src = { x: e.px, y: e.py, layer: d.layer.id, doc: d.id }; this.off = null; return false; }
-    if (!this.src || this.src.doc !== d.id || !d.layers.some(l => l.id === this.src.layer)) { toast('Ctrl+click first to choose where to clone from.'); return false; }
+    if (e.ctrl || this.arm) { this.arm = false; this.src = { x: e.px, y: e.py, layer: d.layer.id, doc: d.id }; this.off = null; return false; }
+    if (!this.src || this.src.doc !== d.id || !d.layers.some(l => l.id === this.src.layer)) { toast(view.touch ? 'Tap “Set source” first, then the place to clone from.' : 'Ctrl+click first to choose where to clone from.'); return false; }
     this.off ||= { x: e.px - this.src.x, y: e.py - this.src.y };
   },
   extraOverlay(g, px, h) {
@@ -298,6 +302,7 @@ function dragSelectTool(label, shape) {
       if (!app.opts.aa) hardenMask(m);
       applySelection(m, this.mode, label);
     },
+    abort() { this.a = this.path = null; },
     coalesced: true,
   };
 }
@@ -350,11 +355,13 @@ class Box {
   world(x, y) { const c = Math.cos(this.a), s = Math.sin(this.a); return [this.cx + x * c - y * s, this.cy + x * s + y * c]; }
   local(x, y) { const c = Math.cos(this.a), s = Math.sin(this.a); x -= this.cx; y -= this.cy; return [x * c + y * s, y * c - x * s]; }
   /** Position of a handle; `rot` floats above the top edge. */
-  at(n, px) { return n === 'rot' ? this.world(0, -Math.abs(this.h) / 2 - 22 * px) : this.world(HANDLES[n][0] * this.w / 2, HANDLES[n][1] * this.h / 2); }
+  at(n, px) { return n === 'rot' ? this.world(0, -Math.abs(this.h) / 2 - (view.touch ? 36 : 22) * px) : this.world(HANDLES[n][0] * this.w / 2, HANDLES[n][1] * this.h / 2); }
   hit(e) {
     const px = 1 / app.doc.zoom;
-    for (const n of ['rot', ...Object.keys(HANDLES)]) { const [x, y] = this.at(n, px); if (Math.hypot(e.x - x, e.y - y) < 8 * px) return n; }
-    return null;
+    // on a small box, wide touch targets would leave no room to grab the middle
+    let best = Math.min(Math.abs(this.w), Math.abs(this.h)) / px < 70 ? Math.min(12, gripRadius()) * px : gripRadius() * px, hit = null;
+    for (const n of ['rot', ...Object.keys(HANDLES)]) { const [x, y] = this.at(n, px), r = Math.hypot(e.x - x, e.y - y); if (r < best) { best = r; hit = n; } }
+    return hit;
   }
   contains(e) { const [x, y] = this.local(e.x, e.y); return Math.abs(x) <= Math.abs(this.w / 2) && Math.abs(y) <= Math.abs(this.h / 2); }
   start(handle, e) { this.drag = { handle, x: e.x, y: e.y, ...{ cx: this.cx, cy: this.cy, w: this.w, h: this.h, a: this.a } }; }
@@ -363,7 +370,7 @@ class Box {
     const o = this.drag, snap = this.a === 0 ? Math.round : v => v;
     if (o.handle === 'move') {
       let dx = Math.round(e.x - o.x), dy = Math.round(e.y - o.y);
-      if (e.shift) Math.abs(dx) > Math.abs(dy) ? dy = 0 : dx = 0;
+      if (e.shift && !e.locked) Math.abs(dx) > Math.abs(dy) ? dy = 0 : dx = 0;
       this.cx = o.cx + dx; this.cy = o.cy + dy;
     } else if (o.handle === 'rot') {
       this.a = Math.atan2(e.y - o.cy, e.x - o.cx) + Math.PI / 2;
@@ -400,7 +407,9 @@ class Box {
     handle(g, ...this.at('rot', px), px, true);
   }
 }
+const gripRadius = () => view.touch ? 22 : 8;
 function handle(g, x, y, px, round) {
+  if (view.touch) px *= 1.6;
   g.beginPath();
   if (round) g.arc(x, y, 5 * px, 0, 7); else g.rect(x - 4 * px, y - 4 * px, 8 * px, 8 * px);
   g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#1b6fd0'; g.lineWidth = 1.5 * px; g.stroke();
@@ -585,7 +594,7 @@ TOOLS.shape = objectTool('Shape', {
 });
 
 /** Index of the control point under the cursor, or -1. */
-const hitPoint = (pts, e) => pts.findIndex(p => Math.hypot(p[0] - e.x, p[1] - e.y) < 9 / app.doc.zoom);
+const hitPoint = (pts, e) => pts.findIndex(p => Math.hypot(p[0] - e.x, p[1] - e.y) < gripRadius() / app.doc.zoom);
 /** Constrain p to 15 degree steps around o. */
 function snapAngle(o, p) {
   const s = Math.PI / 12, a = Math.round(Math.atan2(p[1] - o[1], p[0] - o[0]) / s) * s, r = Math.hypot(p[0] - o[0], p[1] - o[1]);
@@ -743,7 +752,14 @@ TOOLS.text = objectTool('Text', {
   up() { this.drag = this.anchor = null; if (this.pending) this.input().focus(); },
   indexAt(l, x) { let i = 0; while (i < l.t.length && this.xAt(l, i + 1) - (this.xAt(l, i + 1) - this.xAt(l, i)) / 2 < x) i++; return l.i + i; },
   gripAt() { const ls = this.layout(), l = ls[ls.length - 1]; return [Math.max(...ls.map(l => l.x + l.w)) + 14 / app.doc.zoom, l.y + l.h + 8 / app.doc.zoom]; },
-  onGrip(e) { const [x, y] = this.gripAt(); return Math.hypot(e.x - x, e.y - y) < 10 / app.doc.zoom; },
+  onGrip(e) { const [x, y] = this.gripAt(); return Math.hypot(e.x - x, e.y - y) < gripRadius() / app.doc.zoom; },
+  /** Scroll so the caret stays above the on-screen keyboard. */
+  reveal() {
+    const d = app.doc, i = this.input().selectionEnd, l = this.layout().findLast(l => l.i <= i), y = d.oy + l.y * d.zoom, x = d.ox + this.xAt(l, i - l.i) * d.zoom, h = l.h * d.zoom, m = phone.matches ? 70 : 12; // Apply and Cancel float at the bottom on phones
+    if (y + h > view.h - m) d.oy -= Math.round(y + h - view.h + m); else if (y < 24) d.oy += Math.round(24 - y);
+    if (x > view.w - 16) d.ox -= Math.round(x - view.w + 16); else if (x < 24) d.ox += Math.round(24 - x);
+    requestRender();
+  },
   draw(g, p) {
     const o = app.opts, th = Math.max(1, o.fontSize / 16);
     g.font = this.font(); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
@@ -798,6 +814,7 @@ TOOLS.zoom = {
     view.preview = null;
     if (this.r) { view.preview = new Path2D(); view.preview.rect(r.x, r.y, r.w, r.h); }
   },
+  abort() { this.a = this.r = null; },
   up(e) {
     const r = this.r;
     if (this.a) r && r.w && r.h ? zoomToRect(r) : stepZoom(this.a.right || e.alt ? -1 : 1, e.sx, e.sy);

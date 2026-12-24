@@ -1,7 +1,7 @@
 'use strict';
 /* Viewport: rendering, zoom/pan, rulers and the marching ants overlay. */
 
-const view = { base: null, over: null, w: 0, h: 0, dpr: 1, need: 0, hover: null, antsMatrix: null, preview: null };
+const view = { base: null, over: null, w: 0, h: 0, dpr: 1, need: 0, hover: null, touch: false, antsMatrix: null, preview: null };
 const RULER = 18;
 
 function initView() {
@@ -14,16 +14,19 @@ function initView() {
 /** Refit when the window changes; when only the options bar wrapped, keep the image where it is on screen. */
 function resizeView(refit = false) {
   const s = $('#stage'), r = s.getBoundingClientRect(), win = `${innerWidth}x${innerHeight}`;
-  if (win !== view.win) refit = true;
+  const typing = !!TOOLS.text.pending; // the on-screen keyboard is no reason to zoom out
+  if (typing) refit = false; else if (win !== view.win) refit = true;
   if (!refit) for (const d of app.docs) { d.ox = Math.round(d.ox + view.left - r.left); d.oy = Math.round(d.oy + view.top - r.top); }
-  Object.assign(view, { win, left: r.left, top: r.top });
+  if (!typing) view.win = win;
+  Object.assign(view, { left: r.left, top: r.top });
   view.dpr = devicePixelRatio || 1;
   view.w = s.clientWidth; view.h = s.clientHeight;
   for (const c of [view.base.canvas, view.over.canvas]) {
     c.width = Math.round(view.w * view.dpr);
     c.height = Math.round(view.h * view.dpr);
   }
-  if (refit && app.doc?.fitted) fitView();
+  if (refit && app.doc) app.doc.fitted ? fitView() : clampPan();
+  if (typing) TOOLS.text.reveal();
   requestRender();
 }
 
@@ -163,12 +166,12 @@ function centerView() {
   d.oy = Math.round((view.h + r - d.h * d.zoom) / 2);
 }
 /** Fit the image, never above 100% unless `grow`. */
-function fitView(grow = false) {
-  const d = app.doc, r = app.view.rulers ? RULER : 0;
+function fitView(grow = app.doc.fitted === 'grow') {
+  const d = app.doc, r = app.view.rulers ? RULER : 0, m = phone.matches ? 12 : 32;
   if (!view.w) return;
-  d.zoom = clamp(Math.min((view.w - r - 32) / d.w, (view.h - r - 32) / d.h, grow ? 64 : 1), .01, 64);
+  d.zoom = clamp(Math.min((view.w - r - m) / d.w, (view.h - r - m) / d.h, grow ? 64 : 1), .01, 64);
   centerView();
-  d.fitted = !grow;
+  d.fitted = grow ? 'grow' : true; // refitted when the window changes
   requestRender();
   updateStatus();
 }
@@ -186,24 +189,63 @@ function zoomToRect(b) {
 
 function initPointer() {
   const st = $('#overlay');
-  let drag = null; // 'tool' | 'pan'
+  let drag = null; // 'tool' | 'pan' | 'pinch'
   let last = null, space = false;
 
   const wrap = e => {
     const r = st.getBoundingClientRect(), d = app.doc, sx = e.clientX - r.left, sy = e.clientY - r.top;
     const x = (sx - d.ox) / d.zoom, y = (sy - d.oy) / d.zoom;
     return { x, y, px: Math.floor(x), py: Math.floor(y), sx, sy, right: last?.right ?? e.button === 2,
-      ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, detail: e.detail,
+      ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey || constrained(), locked: !e.shiftKey, alt: e.altKey, detail: e.detail,
       pressure: e.pointerType === 'pen' && e.pressure ? e.pressure : 1 };
   };
   const cursor = ev => { st.style.cursor = drag === 'pan' ? 'grabbing' : space ? 'grab' : app.tool.cursorAt?.(ev) || app.tool.cursor || 'crosshair'; };
 
+  /* Touch: one finger uses the tool, two fingers zoom and pan. The tool starts a
+   * moment late so that the first finger of a pinch leaves no mark. */
+  const fingers = new Map();
+  let wait = null, pinch = null;
+  const startTouch = () => {
+    const { e } = wait;
+    clearTimeout(wait.timer);
+    wait = null; drag = 'tool'; last = { right: false };
+    app.tool.down?.(wrap(e));
+  };
+  const grip2 = () => {
+    const [a, b] = [...fingers.values()], r = st.getBoundingClientRect();
+    return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top, dist: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+  const touchDown = e => {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 1) { wait = { e, timer: setTimeout(startTouch, 120) }; return; }
+    if (fingers.size > 2) return;
+    if (wait) { clearTimeout(wait.timer); wait = null; }
+    else if (drag === 'tool') { app.tool.abort ? app.tool.abort() : app.tool.up?.(wrap(e)); view.preview = null; refreshPending(); }
+    const d = app.doc, g = grip2();
+    drag = 'pinch'; last = null; view.hover = null;
+    pinch = { zoom: d.zoom, dist: g.dist, x: (g.x - d.ox) / d.zoom, y: (g.y - d.oy) / d.zoom };
+  };
+  const pinchMove = () => {
+    if (fingers.size < 2) return;
+    const d = app.doc, g = grip2();
+    d.zoom = clamp(pinch.zoom * g.dist / pinch.dist, .01, 64);
+    d.ox = Math.round(g.x - pinch.x * d.zoom); d.oy = Math.round(g.y - pinch.y * d.zoom); d.fitted = false;
+    clampPan(); requestRender(); updateStatus();
+  };
+  // otherwise a quick stroke counts as a fling, and the browser ignores a tap made right after it
+  st.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  st.addEventListener('mousedown', e => e.preventDefault()); // focus is handled below; keeps the keyboard open while typing
+
   st.addEventListener('pointerdown', e => {
-    if (drag) return;
+    const touch = e.pointerType === 'touch';
+    if (drag && !touch) return;
+    view.touch = touch;
+    if (closeSheet()) return;
     const text = $('#textInput');
     if (document.activeElement !== text) document.activeElement?.blur?.();
     else e.preventDefault();
     st.setPointerCapture(e.pointerId);
+    if (touch) return touchDown(e);
     if (e.button === 1 || space) { drag = 'pan'; last = { x: e.clientX, y: e.clientY }; e.preventDefault(); }
     else {
       drag = 'tool'; last = { right: e.button === 2 };
@@ -212,6 +254,14 @@ function initPointer() {
     cursor(wrap(e));
   });
   st.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') {
+      const f = fingers.get(e.pointerId);
+      if (!f) return;
+      if (wait && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 6) return;
+      f.x = e.clientX; f.y = e.clientY;
+      if (drag === 'pinch') return pinchMove();
+      if (wait) startTouch();
+    }
     if (drag === 'pan') { pan(e.clientX - last.x, e.clientY - last.y); last = { x: e.clientX, y: e.clientY }; return; }
     const ev = wrap(e);
     view.hover = ev;
@@ -224,6 +274,12 @@ function initPointer() {
     if (!app.doc.dirtyRect) drawOverlay();
   });
   const end = e => {
+    if (e.pointerType === 'touch') {
+      if (!fingers.delete(e.pointerId)) return;
+      if (drag === 'pinch') { if (!fingers.size) drag = null; return; }
+      if (wait && e.type === 'pointercancel') { clearTimeout(wait.timer); wait = null; }
+      if (wait) startTouch(); // a quick tap
+    }
     if (!drag) return;
     const was = drag;
     const ev = wrap(e);

@@ -21,7 +21,10 @@ function el(tag, attrs = {}, ...kids) {
 
 /* ---------- canvases ---------- */
 
-const MAX_DIM = 16384, MAX_AREA = 120e6;
+/* Phone layout; keep in sync with src/style.css */
+const phone = matchMedia('(max-width: 720px), (max-height: 500px) and (pointer: coarse)');
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const MAX_DIM = 16384, MAX_AREA = IOS ? 16777216 : 120e6; // iOS silently blanks larger canvases
 
 function validSize(w, h) {
   return Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 && w <= MAX_DIM && h <= MAX_DIM && w * h <= MAX_AREA;
@@ -208,7 +211,7 @@ function composite(layers, target, r) {
  * History entries keep shallow snapshots of the document. Layer canvases held by
  * a snapshot are never modified: edit() swaps in a copy before any change. */
 
-const HISTORY_BYTES = 768 * 1024 * 1024;
+const HISTORY_BYTES = (IOS || phone.matches ? 192 : 768) * 1024 * 1024;
 let nextId = 1;
 
 class Doc {
@@ -321,7 +324,7 @@ const app = {
   opts: {
     size: 8, hardness: 100, aa: true, tolerance: 25, contiguous: true, sampleAll: false, selMode: 'replace',
     selShape: 'normal', selW: 4, selH: 3, fill: 'solid', resample: 'smooth', gradient: 'linear', gradMode: 'color',
-    shape: 'rect', shapeDraw: 'outline', dash: 'solid', capStart: 'none', capEnd: 'none', curve: 'spline',
+    shape: 'rect', shapeDraw: 'outline', dash: 'solid', capStart: 'none', capEnd: 'none', curve: 'spline', constrain: false,
     pickSize: 1, pickThen: 'stay', font: 'Arial', fontSize: 36, bold: false, italic: false, underline: false, strike: false, align: 'left',
   },
 };
