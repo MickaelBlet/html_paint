@@ -6,7 +6,9 @@ No installation, no dependency, no network access: your images never leave your 
 
 ## Getting started
 
-Download [`index.html`](index.html) (on GitHub, use the **Download raw file** button) and open it in a recent browser. This single file contains the whole application (styles and scripts), so there is nothing to install and it works offline: you can move it, rename it or share it.
+Use it online: **https://mickaelblet.github.io/html_paint/**
+
+Or download [`index.html`](index.html) (on GitHub, use the **Download raw file** button) and open it in a recent browser. This single file contains the whole application (styles and scripts), so there is nothing to install and it works offline: you can move it, rename it or share it.
 
 ## Features
 
@@ -59,7 +61,7 @@ The left mouse button paints with the primary color, the right button with the s
 - Swipe the tool and option bars sideways to see everything. Options replace the keys: selection mode, **Keep proportions**, **15° steps**, and **Set source** for the clone stamp.
 - To paint with the other color, swap the colors in the **Colors** panel.
 - **File > Share** sends the image to another application, when the browser allows it.
-- Some phones, iPhones in particular, only preview local HTML files without running them. In that case, put `index.html` on a web server such as GitHub Pages and open its address.
+- Some phones, iPhones in particular, only preview local HTML files without running them. In that case, use the online version: https://mickaelblet.github.io/html_paint/
 
 ## Good to know
 
