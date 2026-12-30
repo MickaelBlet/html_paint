@@ -19,6 +19,7 @@ html_paint: a layered image editor in the browser, modeled on Paint.NET (tools, 
 - Scripts are plain classic scripts, not ES modules (browsers refuse modules over `file://`). They share one global scope and load in the order of `src/index.html`: `core` → `effects` → `view` → `tools` → `io` → `ui` → `main`. A new file must be added there as `<script src="js/...">`; the build scripts only inline tags matching exactly `<script src="..."></script>` and `<link rel="stylesheet" href="...">`.
 - `effectsLib()` in `src/js/effects.js` is serialized with `toString()` and run inside a Web Worker: it must not reference anything defined outside it. Effect signature: `(src: Uint8ClampedArray RGBA, w, h, params, env) => Uint8ClampedArray`, `env = { b: selection bounds, primary, secondary }`. UI metadata for effects lives in `EFFECTS` (outside the worker).
 - Keep README features/formats/shortcuts tables and `docs/user-guide.md` in sync with user-visible changes; regenerate the screenshots when the UI changes.
+- Add user-visible changes to the `[Unreleased]` section of `CHANGELOG.md`.
 
 ## Architecture
 
