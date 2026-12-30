@@ -72,10 +72,11 @@ The left mouse button paints with the primary color, the right button with the s
 
 ## Development
 
-The sources are in `src/`. `index.html` at the root is generated, so do not edit it directly. After a change, rebuild it (Python 3, no dependencies):
+The sources are in `src/`. `index.html` at the root is generated, so do not edit it directly. After a change, rebuild it (no dependencies):
 
 ```sh
-python3 build.py
+scripts/build.sh      # Linux, macOS
+scripts\build.bat     # Windows
 ```
 
 `src/index.html` also works directly while developing.
@@ -91,7 +92,7 @@ python3 build.py
 | `src/js/io.js` | Files, OpenRaster, clipboard, drag and drop |
 | `src/js/ui.js` | Controls, dialogs, panels |
 | `src/js/main.js` | Commands, menus, shortcuts, startup |
-| `build.py` | Inlines everything into `index.html` |
+| `scripts/` | Build scripts that inline everything into `index.html` |
 
 The scripts are plain (not ES modules) because browsers refuse to load modules from `file://`.
 
