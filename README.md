@@ -4,6 +4,10 @@ A layered image editor that runs in your browser as a local web page, with the t
 
 No installation, no dependency, no network access: your images never leave your computer.
 
+![Main window with a layered image](docs/images/overview.png)
+
+**[Read the user guide](docs/user-guide.md)** for every feature, step by step, with screenshots.
+
 ## Getting started
 
 Use it online: **https://mickaelblet.github.io/html_paint/**
@@ -24,6 +28,12 @@ Or download [`index.html`](index.html) (on GitHub, use the **Download raw file**
 - **History**: undo, redo, or jump to any step.
 - **Phones and tablets**: dedicated layout, two-finger zoom and pan, large handles, sharing.
 - **View**: zoom from 1% to 6400%, rulers, pixel grid, dark and light themes.
+
+| Selections and adjustments | Editable shapes and text |
+| --- | --- |
+| [![Hue / Saturation applied to a selection](docs/images/adjustment.png)](docs/user-guide.md#adjustments-and-effects) | [![Text in a speech bubble](docs/images/text.png)](docs/user-guide.md#shapes-lines-and-text) |
+
+The numbered markers in the screenshots are explained in the guide.
 
 ## File formats
 
@@ -81,6 +91,13 @@ scripts\build.bat     # Windows
 
 `src/index.html` also works directly while developing.
 
+To regenerate the screenshots of the guide from the built `index.html` (needs Node.js and Chrome or Chromium):
+
+```sh
+npm install --prefix /tmp/pw playwright-core
+NODE_PATH=/tmp/pw/node_modules CHROME=/path/to/chrome node tools/screenshots.js
+```
+
 | File | Role |
 | --- | --- |
 | `src/index.html` | Page structure |
@@ -93,6 +110,8 @@ scripts\build.bat     # Windows
 | `src/js/ui.js` | Controls, dialogs, panels |
 | `src/js/main.js` | Commands, menus, shortcuts, startup |
 | `scripts/` | Build scripts that inline everything into `index.html` |
+| `docs/` | User guide and screenshots |
+| `tools/screenshots.js` | Regenerates the screenshots in `docs/images/` |
 
 The scripts are plain (not ES modules) because browsers refuse to load modules from `file://`.
 

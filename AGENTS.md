@@ -9,6 +9,7 @@ html_paint: a layered image editor in the browser, modeled on Paint.NET (tools, 
 ## Commands
 
 - Build: `scripts/build.sh` (Windows: `scripts\build.bat`, PowerShell embedded after a `#PSCODE` marker) — inlines `src/style.css` and `src/js/*.js` into the root `index.html`.
+- Screenshots for `docs/images/` (needs a built `index.html`): `npm install --prefix /tmp/pw playwright-core`, then `NODE_PATH=/tmp/pw/node_modules CHROME=/path/to/chrome node tools/screenshots.js`. The script drives the app through its globals (`openFiles`, `setTool`, `setOpt`, `runCmd`...): update it when those change.
 - Run: open `src/index.html` (during development) or the built `index.html` directly in a browser via `file://`.
 
 ## Rules
@@ -17,7 +18,7 @@ html_paint: a layered image editor in the browser, modeled on Paint.NET (tools, 
 - Keep `scripts/build.sh` and `scripts/build.bat` in sync: their output must be byte-identical. `.gitattributes` forces LF for `.sh`, CRLF for `.bat`.
 - Scripts are plain classic scripts, not ES modules (browsers refuse modules over `file://`). They share one global scope and load in the order of `src/index.html`: `core` → `effects` → `view` → `tools` → `io` → `ui` → `main`. A new file must be added there as `<script src="js/...">`; the build scripts only inline tags matching exactly `<script src="..."></script>` and `<link rel="stylesheet" href="...">`.
 - `effectsLib()` in `src/js/effects.js` is serialized with `toString()` and run inside a Web Worker: it must not reference anything defined outside it. Effect signature: `(src: Uint8ClampedArray RGBA, w, h, params, env) => Uint8ClampedArray`, `env = { b: selection bounds, primary, secondary }`. UI metadata for effects lives in `EFFECTS` (outside the worker).
-- Keep README features/formats/shortcuts tables in sync with user-visible changes.
+- Keep README features/formats/shortcuts tables and `docs/user-guide.md` in sync with user-visible changes; regenerate the screenshots when the UI changes.
 
 ## Architecture
 
