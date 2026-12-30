@@ -9,6 +9,7 @@ html_paint: a layered image editor in the browser, modeled on Paint.NET (tools, 
 ## Commands
 
 - Build: `scripts/build.sh` (Windows: `scripts\build.bat`, PowerShell embedded after a `#PSCODE` marker) — inlines `src/style.css` and `src/js/*.js` into the root `index.html`.
+- Release: `.github/workflows/release.yml` runs `scripts/build.sh` on each published GitHub release and attaches `index.html` to it.
 - Screenshots for `docs/images/` (needs a built `index.html`): `npm install --prefix /tmp/pw playwright-core`, then `NODE_PATH=/tmp/pw/node_modules CHROME=/path/to/chrome node tools/screenshots.js`. The script drives the app through its globals (`openFiles`, `setTool`, `setOpt`, `runCmd`...): update it when those change.
 - Run: open `src/index.html` (during development) or the built `index.html` directly in a browser via `file://`.
 
