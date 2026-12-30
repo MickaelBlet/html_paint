@@ -17,3 +17,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Online version link in the README.
 - User guide with screenshots (`docs/user-guide.md`).
 - Build scripts `scripts/build.sh` and `scripts/build.bat`, replacing `build.py`.
+- `index.html` attached to each GitHub release by a workflow.
